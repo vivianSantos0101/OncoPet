@@ -10,6 +10,12 @@ variable "name" {
   default     = "oncopet-terraform"
 }
 
+variable "ami_id" {
+  description = "ID de uma imagem Ubuntu (ex.: a mesma da vivian-prova). Vazio = procura o Ubuntu 24.04 oficial da Canonical"
+  type        = string
+  default     = ""
+}
+
 variable "instance_type" {
   description = "Tipo da instância (t3.micro: 2 vCPU, 1 GB de RAM)"
   type        = string

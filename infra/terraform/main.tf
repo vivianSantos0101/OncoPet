@@ -5,7 +5,10 @@
 # Uso: docs/TERRAFORM.md
 
 # ─── Imagem: Ubuntu 24.04 LTS oficial (Canonical) ───
+# So procura se ami_id estiver vazio. No AWS Academy (Learner Lab) a busca nao
+# encontra as imagens da Canonical: informe o ami_id no terraform.tfvars.
 data "aws_ami" "ubuntu" {
+  count       = var.ami_id == "" ? 1 : 0
   most_recent = true
   owners      = ["099720112685"] # Canonical
 
@@ -17,6 +20,10 @@ data "aws_ami" "ubuntu" {
     name   = "virtualization-type"
     values = ["hvm"]
   }
+}
+
+locals {
+  ami_id = var.ami_id != "" ? var.ami_id : data.aws_ami.ubuntu[0].id
 }
 
 # Rede padrão da conta (toda conta AWS já vem com uma)
@@ -77,7 +84,7 @@ resource "aws_eip" "oncopet" {
 
 # ─── Instância ───
 resource "aws_instance" "oncopet" {
-  ami                    = data.aws_ami.ubuntu.id
+  ami                    = local.ami_id
   instance_type          = var.instance_type
   key_name               = aws_key_pair.oncopet.key_name
   vpc_security_group_ids = [aws_security_group.oncopet.id]

@@ -96,6 +96,15 @@ Aperte Enter em tudo.
 cd infra/terraform
 ```
 
+**AWS Academy (Learner Lab):** a busca automática da imagem do Ubuntu não encontra nada nessas contas. Use a mesma imagem da `vivian-prova`:
+```bash
+aws ec2 describe-instances --filters "Name=tag:Name,Values=vivian-prova" --query "Reservations[].Instances[].ImageId" --output text
+```
+E grave o ID no `terraform.tfvars` (troque pelo ID que apareceu):
+```bash
+echo 'ami_id = "ami-0f8a61b66d1accaee"' >> terraform.tfvars
+```
+
 **1. Baixar o "plugin" da AWS** (só na primeira vez)
 ```bash
 terraform init
@@ -183,6 +192,7 @@ ssh_allowed_cidr = "SEU.IP.AQUI/32"
 | Sintoma | Causa provável | Solução |
 |---|---|---|
 | `No valid credential sources found` | Falta o `aws configure` | Seção 2 |
+| `Your query returned no results` (no `data.aws_ami`) | Conta AWS Academy: a busca do Ubuntu não acha a imagem | Informe o `ami_id` no `terraform.tfvars` (seção 3) |
 | `UnauthorizedOperation` | O usuário IAM não tem permissão | Anexe **AmazonEC2FullAccess** ao usuário |
 | `no such file ... id_ed25519.pub` | Não tem chave SSH | `ssh-keygen -t ed25519` |
 | `scp` diz que o `client01.ovpn` não existe | A instalação ainda não chegou na VPN | Espere e acompanhe o log |
