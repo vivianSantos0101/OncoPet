@@ -263,6 +263,7 @@ OncoPet/
 | [Recuperação de senha](docs/MANUAL_RECUPERACAO_SENHA.md) | "Esqueci minha senha" por e-mail: link de uso único e configuração do SMTP |
 | [Deploy na AWS](docs/DEPLOY_AWS.md) | Colocar no ar numa EC2 com Docker, HTTPS e backup |
 | [Acesso só pela VPN](docs/ACESSO_VPN.md) | Site aberto só para quem está na VPN (OpenVPN), fechado para a internet |
+| [Terraform](docs/TERRAFORM.md) | Sobe uma instância nova do zero (rede, EC2, VPN e OncoPet) com um `terraform apply` |
 
 ### Cálculo da dose
 

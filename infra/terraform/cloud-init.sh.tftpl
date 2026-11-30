@@ -1,0 +1,143 @@
+#!/bin/bash
+# Primeiro boot da instancia criada pelo Terraform (roda UMA vez, como root).
+# Instala Docker e OpenVPN, gera o perfil da VPN e sobe o OncoPet no modo "so pela VPN".
+# Acompanhar: tail -f /var/log/oncopet-setup.log
+# Obs.: este arquivo e um template do Terraform; os valores entre $ e chaves vem do main.tf.
+set -euo pipefail
+exec > >(tee -a /var/log/oncopet-setup.log) 2>&1
+echo "==> Inicio: $(date)"
+
+PUBLIC_IP="${public_ip}"
+REPO_URL="${repo_url}"
+REPO_BRANCH="${repo_branch}"
+RUN_SEED="${run_seed}"
+
+HOME_DIR=/home/ubuntu
+APP=$HOME_DIR/OncoPet
+PKI=/etc/openvpn/easy-rsa
+SRV=/etc/openvpn/server
+DC="docker compose -f docker-compose.prod.yml --env-file .env.prod"
+export DEBIAN_FRONTEND=noninteractive
+
+echo "==> 1/6 Pacotes"
+apt-get update -q
+apt-get install -y -q git curl openssl openvpn easy-rsa
+
+echo "==> 2/6 Codigo do OncoPet ($REPO_BRANCH)"
+sudo -u ubuntu git clone --branch "$REPO_BRANCH" "$REPO_URL" "$APP"
+
+echo "==> 3/6 Swap e Docker"
+SUDO_USER=ubuntu bash "$APP/deploy/preparar-ubuntu.sh"
+
+echo "==> 4/6 VPN (OpenVPN, rede 10.8.0.0/27, servidor 10.8.0.1)"
+make-cadir "$PKI"
+cd "$PKI"
+export EASYRSA_BATCH=1
+./easyrsa init-pki
+EASYRSA_REQ_CN=OncoPetCA ./easyrsa build-ca nopass
+./easyrsa build-server-full server nopass
+./easyrsa build-client-full client01 nopass
+openvpn --genkey secret "$SRV/tc.key"
+cp pki/ca.crt pki/issued/server.crt pki/private/server.key "$SRV/"
+
+cat > "$SRV/server.conf" <<EOF
+port 1194
+proto udp
+dev tun
+topology subnet
+server 10.8.0.0 255.255.255.224
+ca ca.crt
+cert server.crt
+key server.key
+dh none
+tls-crypt tc.key
+data-ciphers AES-256-GCM
+keepalive 10 120
+user nobody
+group nogroup
+persist-key
+persist-tun
+verb 3
+EOF
+systemctl enable --now openvpn-server@server
+
+# Perfil do cliente: tudo num arquivo so (certificados e chaves embutidos)
+OVPN=$HOME_DIR/client01.ovpn
+{
+  echo "client"
+  echo "dev tun"
+  echo "proto udp"
+  echo "remote $PUBLIC_IP 1194"
+  echo "resolv-retry infinite"
+  echo "nobind"
+  echo "persist-key"
+  echo "persist-tun"
+  echo "remote-cert-tls server"
+  echo "data-ciphers AES-256-GCM"
+  echo "verb 3"
+  echo "<ca>"; cat pki/ca.crt; echo "</ca>"
+  echo "<cert>"; sed -n '/BEGIN CERTIFICATE/,/END CERTIFICATE/p' pki/issued/client01.crt; echo "</cert>"
+  echo "<key>"; cat pki/private/client01.key; echo "</key>"
+  echo "<tls-crypt>"; cat "$SRV/tc.key"; echo "</tls-crypt>"
+} > "$OVPN"
+chown ubuntu:ubuntu "$OVPN"
+chmod 600 "$OVPN"
+
+# Espera a VPN criar o IP 10.8.0.1 (o site escuta nele)
+for _ in $(seq 1 30); do
+  ip -4 addr show tun0 2>/dev/null | grep -q '10.8.0.1/' && break
+  sleep 2
+done
+ip -4 addr show tun0
+
+# Quando a instancia reiniciar, o Docker so sobe depois da VPN
+mkdir -p /etc/systemd/system/docker.service.d
+printf '[Unit]\nAfter=openvpn-server@server.service\nWants=openvpn-server@server.service\n' \
+  > /etc/systemd/system/docker.service.d/depois-da-vpn.conf
+systemctl daemon-reload
+
+echo "==> 5/6 Configuracao (.env.prod com senhas aleatorias)"
+cd "$APP"
+cat > .env.prod <<EOF
+DOMAIN=$(echo "$PUBLIC_IP" | tr . -).sslip.io
+POSTGRES_PASSWORD=$(openssl rand -hex 16)
+MONGO_PASSWORD=$(openssl rand -hex 16)
+SECRET_KEY=$(openssl rand -hex 32)
+ACCESS_TOKEN_EXPIRE_MINUTES=480
+
+# Acesso so pela VPN (docs/ACESSO_VPN.md)
+BIND_IP=10.8.0.1
+SITE_ADDRESS=:80
+APP_URL=http://10.8.0.1
+COOKIE_SECURE=false
+
+# E-mail ("esqueci minha senha"). Sem SMTP_HOST o link aparece so no log do backend.
+SMTP_HOST=
+SMTP_PORT=587
+SMTP_USER=
+SMTP_PASSWORD=
+SMTP_FROM=
+EOF
+chown ubuntu:ubuntu .env.prod
+chmod 600 .env.prod
+
+# Atalho "dc" para o usuario ubuntu (o mesmo da vivian-prova)
+echo "alias dc='docker compose -f ~/OncoPet/docker-compose.prod.yml --env-file ~/OncoPet/.env.prod'" >> "$HOME_DIR/.bashrc"
+
+echo "==> 6/6 Subindo os conteineres (na t3.micro o build leva uns 10 minutos)"
+$DC up -d --build
+
+if [ "$RUN_SEED" = "true" ]; then
+  echo "==> Dados de demonstracao"
+  for _ in $(seq 1 60); do
+    $DC exec -T backend1 python -c "import urllib.request; urllib.request.urlopen('http://localhost:8000/api/health')" \
+      >/dev/null 2>&1 && break
+    sleep 5
+  done
+  $DC exec -T backend1 python scripts/seed_demo.py --api http://localhost:8000 \
+    || echo "O seed falhou; o site funciona mesmo assim."
+fi
+
+$DC ps
+echo "PRONTO em $(date). Baixe o client01.ovpn e abra http://10.8.0.1 com a VPN ligada." | tee "$HOME_DIR/PRONTO.txt"
+chown ubuntu:ubuntu "$HOME_DIR/PRONTO.txt"
