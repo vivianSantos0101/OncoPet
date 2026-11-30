@@ -1,7 +1,8 @@
-# Caddy: HTTPS automatico (Let's Encrypt), um so endereco para site e API
-# e load balancer na frente das 3 copias do backend.
-# DOMAIN vem do .env.prod (ex.: 54-12-3-4.sslip.io).
-{$DOMAIN} {
+# Caddy: um so endereco para site e API e load balancer na frente das 3 copias do backend.
+# SITE_ADDRESS vem do docker-compose.prod.yml:
+#   - padrao: o DOMAIN do .env.prod (ex.: 54-12-3-4.sslip.io), com HTTPS automatico (Let's Encrypt)
+#   - modo VPN: ":80", HTTP so dentro da VPN (docs/ACESSO_VPN.md)
+{$SITE_ADDRESS} {
 	encode zstd gzip
 
 	# API (FastAPI) e a documentacao interativa.
