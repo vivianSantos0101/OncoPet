@@ -262,6 +262,7 @@ OncoPet/
 | [Load balancer](docs/LOAD_BALANCER.md) | 3 cópias do backend atrás do Caddy, rodízio e health check |
 | [Recuperação de senha](docs/MANUAL_RECUPERACAO_SENHA.md) | "Esqueci minha senha" por e-mail: link de uso único e configuração do SMTP |
 | [Deploy na AWS](docs/DEPLOY_AWS.md) | Colocar no ar numa EC2 com Docker, HTTPS e backup |
+| [Acesso só pela VPN](docs/ACESSO_VPN.md) | Site aberto só para quem está na VPN (OpenVPN), fechado para a internet |
 
 ### Cálculo da dose
 
