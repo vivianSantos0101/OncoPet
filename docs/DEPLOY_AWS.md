@@ -18,6 +18,8 @@ Passo a passo para colocar o OncoPet no ar numa instância **EC2 com Ubuntu**, i
 
 ## 1. Como fica no ar
 
+> Para deixar o site acessível só pela VPN, veja [ACESSO_VPN.md](ACESSO_VPN.md).
+
 ```mermaid
 flowchart LR
     N["Navegador"] -- "HTTPS :443" --> C["Caddy<br/>site React + certificado"]

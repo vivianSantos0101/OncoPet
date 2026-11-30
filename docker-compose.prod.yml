@@ -99,11 +99,16 @@ services:
 
   web:
     build: ./frontend
+    # BIND_IP: em qual endereco da maquina o site fica aberto.
+    # Padrao 0.0.0.0 = todos (internet). Modo VPN: BIND_IP=10.8.0.1 (so pela VPN)
     ports:
-      - "80:80"
-      - "443:443"
+      - "${BIND_IP:-0.0.0.0}:80:80"
+      - "${BIND_IP:-0.0.0.0}:443:443"
     environment:
       DOMAIN: ${DOMAIN:?defina DOMAIN no .env.prod}
+      # Endereco que o Caddy atende. Padrao: o DOMAIN, com HTTPS automatico.
+      # Modo VPN: SITE_ADDRESS=:80 (HTTP; a propria VPN ja criptografa)
+      SITE_ADDRESS: ${SITE_ADDRESS:-${DOMAIN}}
     volumes:
       - ./deploy/Caddyfile:/etc/caddy/Caddyfile:ro
       - caddy_data:/data
