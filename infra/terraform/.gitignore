@@ -1,0 +1,9 @@
+# Estado do Terraform: tem o IP, IDs e o script com detalhes da instancia
+*.tfstate
+*.tfstate.*
+.terraform/
+crash.log
+
+# Configuracao local e perfis da VPN (chave privada!)
+terraform.tfvars
+*.ovpn

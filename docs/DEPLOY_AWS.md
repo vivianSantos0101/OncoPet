@@ -19,6 +19,7 @@ Passo a passo para colocar o OncoPet no ar numa instância **EC2 com Ubuntu**, i
 ## 1. Como fica no ar
 
 > Para deixar o site acessível só pela VPN, veja [ACESSO_VPN.md](ACESSO_VPN.md).
+> Para criar tudo isso automaticamente numa instância nova, veja [TERRAFORM.md](TERRAFORM.md).
 
 ```mermaid
 flowchart LR
